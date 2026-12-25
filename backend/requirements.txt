@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pillow
+transformers
+qdrant-client
+numpy
+pydantic-settings
+python-dotenv

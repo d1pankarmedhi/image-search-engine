@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 640" width="1180" height="640" role="img" aria-labelledby="ptitle pdesc">
+  <title id="ptitle">Ingest and search pipeline</title>
+  <desc id="pdesc">Ingest: image bytes to PIL RGB, CLIP image encoder, normalized 512-d vector, Qdrant upsert with filename payload, local file saved. Search: query image or text through encoder, cosine search in Qdrant, fetch keys, load images from local store, render ranked results.</desc>
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57524a"/>
+    </marker>
+    <style>
+      .bg { fill: #f3efe7; }
+      .title { font: 400 30px Georgia, serif; fill: #1b1a17; }
+      .sub { font: 14px 'Segoe UI', sans-serif; fill: #57524a; }
+      .lane { fill: #fbf9f4; stroke: #d5cdbe; stroke-width: 1.5; }
+      .step { fill: #fbf9f4; stroke: #7d7566; stroke-width: 1.5; }
+      .step-accent { fill: #fbf9f4; stroke: #b33b22; stroke-width: 2; }
+      .label { font: 600 14px 'Segoe UI', sans-serif; fill: #1b1a17; }
+      .body { font: 12.5px 'Segoe UI', sans-serif; fill: #57524a; }
+      .mono { font: 12px Consolas, monospace; fill: #57524a; }
+      .line { stroke: #57524a; stroke-width: 1.6; fill: none; marker-end: url(#a2); }
+    </style>
+  </defs>
+  <rect class="bg" width="1180" height="640"/>
+
+  <text class="title" x="48" y="58">Two flows, one shared embedding space</text>
+  <text class="sub" x="48" y="84">Image and text land in the same 512-dimensional CLIP vector space, so one index answers both queries.</text>
+
+  <!-- Ingest lane -->
+  <rect class="lane" x="48" y="116" width="1084" height="182" rx="3"/>
+  <text class="mono" x="64" y="140">INGEST (POST /api/ingest or startup sync)</text>
+
+  <rect class="step" x="64" y="160" width="150" height="112" rx="3"/>
+  <text class="label" x="80" y="186">Image bytes</text>
+  <text class="body" x="80" y="208">Pillow decode</text>
+  <text class="body" x="80" y="228">Validate as image</text>
+  <text class="body" x="80" y="248">Convert to RGB</text>
+
+  <rect class="step" x="260" y="160" width="170" height="112" rx="3"/>
+  <text class="label" x="276" y="186">Save to disk</text>
+  <text class="body" x="276" y="208">data/images/&lt;key&gt;</text>
+  <text class="body" x="276" y="228">Unique flat key</text>
+  <text class="body" x="276" y="248">Path traversal guard</text>
+
+  <rect class="step-accent" x="476" y="160" width="190" height="112" rx="3"/>
+  <text class="label" x="492" y="186">CLIP image tower</text>
+  <text class="body" x="492" y="208">224 x 224 pixels</text>
+  <text class="body" x="492" y="228">ViT-B/32 patches</text>
+  <text class="body" x="492" y="248">Project to 512-d</text>
+
+  <rect class="step" x="712" y="160" width="170" height="112" rx="3"/>
+  <text class="label" x="728" y="186">Normalize</text>
+  <text class="body" x="728" y="208">v / ||v||2</text>
+  <text class="body" x="728" y="228">Enables cosine</text>
+  <text class="body" x="728" y="248">as dot product</text>
+
+  <rect class="step" x="928" y="160" width="188" height="112" rx="3"/>
+  <text class="label" x="944" y="186">Qdrant upsert</text>
+  <text class="body" x="944" y="208">id = uuid5(key)</text>
+  <text class="body" x="944" y="228">vector: 512 floats</text>
+  <text class="body" x="944" y="248">payload: key</text>
+
+  <path class="line" d="M 214 216 L 258 216"/>
+  <path class="line" d="M 430 216 L 474 216"/>
+  <path class="line" d="M 666 216 L 710 216"/>
+  <path class="line" d="M 882 216 L 926 216"/>
+
+  <!-- Search lane -->
+  <rect class="lane" x="48" y="326" width="1084" height="222" rx="3"/>
+  <text class="mono" x="64" y="350">SEARCH (POST /api/search or /api/search/text)</text>
+
+  <rect class="step" x="64" y="372" width="160" height="128" rx="3"/>
+  <text class="label" x="80" y="398">Query</text>
+  <text class="body" x="80" y="420">Uploaded image</text>
+  <text class="body" x="80" y="440">or text phrase</text>
+  <text class="body" x="80" y="460">CLIP image or</text>
+  <text class="body" x="80" y="480">text encoder</text>
+
+  <rect class="step-accent" x="266" y="372" width="180" height="128" rx="3"/>
+  <text class="label" x="282" y="398">Query vector</text>
+  <text class="body" x="282" y="420">512-d, normalized</text>
+  <text class="body" x="282" y="440">Same space as</text>
+  <text class="body" x="282" y="460">indexed images</text>
+  <text class="mono" x="282" y="482">dim = 512</text>
+
+  <rect class="step" x="488" y="372" width="190" height="128" rx="3"/>
+  <text class="label" x="504" y="398">Qdrant search</text>
+  <text class="body" x="504" y="420">Cosine similarity</text>
+  <text class="body" x="504" y="440">HNSW traversal</text>
+  <text class="body" x="504" y="460">limit = top_k</text>
+  <text class="body" x="504" y="480">Return key + score</text>
+
+  <rect class="step" x="720" y="372" width="170" height="128" rx="3"/>
+  <text class="label" x="736" y="398">Load images</text>
+  <text class="body" x="736" y="420">key to path</text>
+  <text class="body" x="736" y="440">Local file read</text>
+  <text class="body" x="736" y="460">Score rounded</text>
+  <text class="body" x="736" y="480">to 4 decimals</text>
+
+  <rect class="step" x="932" y="372" width="184" height="128" rx="3"/>
+  <text class="label" x="948" y="398">Ranked response</text>
+  <text class="body" x="948" y="420">results[]</text>
+  <text class="body" x="948" y="440">key, url, score</text>
+  <text class="body" x="948" y="460">UI grid renders</text>
+  <text class="body" x="948" y="480">image + percent bar</text>
+
+  <path class="line" d="M 224 436 L 264 436"/>
+  <path class="line" d="M 446 436 L 486 436"/>
+  <path class="line" d="M 678 436 L 718 436"/>
+  <path class="line" d="M 890 436 L 930 436"/>
+
+  <text class="mono" x="48" y="592">score = cos(q, x) = (q . x) / (||q|| ||x||) = q . x for unit vectors, range -1 to 1</text>
+  <text class="mono" x="48" y="616">Higher score means the two embeddings point in a more similar direction.</text>
+</svg>

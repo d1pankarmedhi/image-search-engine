@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 720" width="1180" height="720" role="img" aria-labelledby="title desc">
+  <title id="title">System architecture</title>
+  <desc id="desc">Browser runs the Vite React UI. Nginx serves static assets and proxies /api to FastAPI. FastAPI encodes with CLIP, stores vectors in Qdrant, and reads images from a local volume.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57524a"/>
+    </marker>
+    <style>
+      .bg { fill: #f3efe7; }
+      .title { font: 400 32px Georgia, serif; fill: #1b1a17; }
+      .sub { font: 15px 'Segoe UI', sans-serif; fill: #57524a; }
+      .box { fill: #fbf9f4; stroke: #7d7566; stroke-width: 1.5; }
+      .box-accent { fill: #fbf9f4; stroke: #b33b22; stroke-width: 2; }
+      .vol { fill: #e9e3d7; stroke: #7d7566; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .label { font: 600 15px 'Segoe UI', sans-serif; fill: #1b1a17; }
+      .body { font: 13px 'Segoe UI', sans-serif; fill: #57524a; }
+      .mono { font: 12px Consolas, monospace; fill: #57524a; }
+      .accent { fill: #b33b22; }
+      .line { stroke: #57524a; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .line-both { stroke: #57524a; stroke-width: 1.6; fill: none; marker-end: url(#arrow); marker-start: url(#arrow); }
+      .zone { fill: none; stroke: #d5cdbe; stroke-width: 1.5; stroke-dasharray: 7 5; }
+      .zone-label { font: 12px Consolas, monospace; fill: #57524a; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1180" height="720"/>
+
+  <text class="title" x="48" y="62">Image Search Engine: local architecture</text>
+  <text class="sub" x="48" y="88">Three containers, one same-origin API, no cloud dependencies.</text>
+
+  <!-- Browser / frontend -->
+  <rect class="zone" x="48" y="128" width="320" height="228" rx="3"/>
+  <text class="zone-label" x="62" y="150">BROWSER :5173</text>
+  <rect class="box-accent" x="68" y="166" width="280" height="166" rx="3"/>
+  <text class="label" x="86" y="194">Vite + React UI</text>
+  <text class="body" x="86" y="218">Image upload, drag and drop</text>
+  <text class="body" x="86" y="238">Text prompt tab</text>
+  <text class="body" x="86" y="258">Result grid, scores, samples</text>
+  <text class="body" x="86" y="278">Theme toggle, library upload</text>
+  <text class="mono" x="86" y="306">nginx serves dist/ and proxies /api/</text>
+
+  <!-- FastAPI gateway -->
+  <rect class="zone" x="436" y="128" width="310" height="528" rx="3"/>
+  <text class="zone-label" x="450" y="150">BACKEND CONTAINER :8000</text>
+  <rect class="box-accent" x="456" y="166" width="270" height="164" rx="3"/>
+  <text class="label" x="474" y="194">FastAPI (uvicorn)</text>
+  <text class="body" x="474" y="218">GET  /api/health, /api/samples</text>
+  <text class="body" x="474" y="238">GET  /api/images/{key}</text>
+  <text class="body" x="474" y="258">POST /api/search, /api/search/text</text>
+  <text class="body" x="474" y="278">POST /api/ingest</text>
+  <text class="mono" x="474" y="306">CORS, multipart parsing, validation</text>
+
+  <rect class="box" x="456" y="354" width="270" height="128" rx="3"/>
+  <text class="label" x="474" y="382">SearchService</text>
+  <text class="body" x="474" y="406">Thread lock, lazy bootstrap</text>
+  <text class="body" x="474" y="426">Seed samples, index pending files</text>
+  <text class="body" x="474" y="446">Incremental ingest and search</text>
+  <text class="mono" x="474" y="468">work runs in threadpool</text>
+
+  <rect class="box" x="456" y="506" width="270" height="128" rx="3"/>
+  <text class="label" x="474" y="534">CLIP ViT-B/32 encoder</text>
+  <text class="body" x="474" y="558">transformers, lazy loaded</text>
+  <text class="body" x="474" y="578">Image and text towers</text>
+  <text class="body" x="474" y="598">L2-normalized 512-d vectors</text>
+  <text class="mono" x="474" y="620">CPU torch in container</text>
+
+  <!-- Qdrant -->
+  <rect class="zone" x="822" y="128" width="310" height="222" rx="3"/>
+  <text class="zone-label" x="836" y="150">QDRANT CONTAINER :6333</text>
+  <rect class="box" x="842" y="166" width="270" height="160" rx="3"/>
+  <text class="label" x="860" y="194">Qdrant collection</text>
+  <text class="body" x="860" y="218">image_search</text>
+  <text class="body" x="860" y="238">512 dimensions, cosine distance</text>
+  <text class="body" x="860" y="258">HNSW index for ANN search</text>
+  <text class="body" x="860" y="278">Payload: { "key": filename }</text>
+  <text class="mono" x="860" y="304">UUIDv5 point ids, idempotent upserts</text>
+
+  <!-- Local image store -->
+  <rect class="zone" x="822" y="412" width="310" height="182" rx="3"/>
+  <text class="zone-label" x="836" y="434">LOCAL STORAGE</text>
+  <rect class="vol" x="842" y="450" width="270" height="122" rx="3"/>
+  <text class="label" x="860" y="478">/app/data/images</text>
+  <text class="body" x="860" y="502">Flat, sanitized keys</text>
+  <text class="body" x="860" y="522">Seeded from sample_imgs/</text>
+  <text class="body" x="860" y="542">Named volume: image_data</text>
+  <text class="mono" x="860" y="560">Qdrant volume: qdrant_storage</text>
+
+  <!-- HF cache -->
+  <rect class="vol" x="842" y="606" width="270" height="56" rx="3"/>
+  <text class="label" x="860" y="630">Model cache volume: hf_cache</text>
+  <text class="body" x="860" y="650">/root/.cache/huggingface</text>
+
+  <!-- Arrows -->
+  <path class="line-both" d="M 348 250 L 454 250"/>
+  <text class="mono" x="358" y="240">JSON + images</text>
+
+  <path class="line" d="M 726 250 L 840 250"/>
+  <text class="mono" x="742" y="240">vectors</text>
+  <path class="line" d="M 726 462 L 840 462"/>
+  <text class="mono" x="742" y="452">image key</text>
+
+  <path class="line" d="M 591 330 L 591 352"/>
+  <path class="line" d="M 591 482 L 591 504"/>
+  <path class="line" d="M 456 462 L 380 462 L 380 390" stroke-dasharray="4 3"/>
+  <text class="mono" x="372" y="430" transform="rotate(-90 372 430)">image bytes</text>
+
+  <!-- Legend -->
+  <text class="mono" x="48" y="668">Flow: browser uploads or searches, FastAPI encodes with CLIP, Qdrant ranks vectors, image bits stream from local disk.</text>
+  <text class="mono" x="48" y="690">Swap the image store for S3 or swap Qdrant for another vector database without touching the UI contract.</text>
+</svg>

@@ -1,0 +1,43 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATA_DIR: /app/data/images
+      SAMPLE_DIR: /app/sample_imgs
+      MODEL_NAME: openai/clip-vit-base-patch32
+      ALLOWED_ORIGINS: http://localhost:5173,http://localhost:8080
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: image_search
+    depends_on:
+      - qdrant
+    ports:
+      - "8000:8000"
+    volumes:
+      - image_data:/app/data
+      - hf_cache:/root/.cache/huggingface
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  image_data:
+  hf_cache:
+  qdrant_storage:
