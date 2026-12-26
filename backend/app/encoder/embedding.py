@@ -1,66 +1,54 @@
-"""CLIP embedding encoder with lazy-loaded model singletons."""
+"""FastEmbed CLIP encoder with lazy-loaded ONNX model singletons."""
 
 from __future__ import annotations
 
 import threading
 
 import numpy as np
-import torch
 from PIL import Image
 
 from ..config import settings
 
 
 class Embedding:
-    """Encode images and text into L2-normalized float32 vectors with CLIP."""
+    """Encode images and text into L2-normalized float32 vectors with fastembed."""
 
     _lock = threading.Lock()
-    _model = None
-    _processor = None
-    _tokenizer = None
-    _device: str | None = None
+    _image_model = None
+    _text_model = None
 
     @classmethod
-    def _load(cls):
-        if cls._model is not None:
-            return cls._model, cls._processor, cls._tokenizer, cls._device
+    def _load_image(cls):
+        if cls._image_model is not None:
+            return cls._image_model
         with cls._lock:
-            if cls._model is None:
-                from transformers import CLIPModel, CLIPProcessor, CLIPTokenizer
+            if cls._image_model is None:
+                from fastembed import ImageEmbedding
 
-                device = "cuda" if torch.cuda.is_available() else "cpu"
-                model = CLIPModel.from_pretrained(settings.model_name)
-                processor = CLIPProcessor.from_pretrained(settings.model_name)
-                tokenizer = CLIPTokenizer.from_pretrained(settings.model_name)
-                model.to(device)
-                model.eval()
-                cls._model = model
-                cls._processor = processor
-                cls._tokenizer = tokenizer
-                cls._device = device
-        return cls._model, cls._processor, cls._tokenizer, cls._device
+                cls._image_model = ImageEmbedding(model_name=settings.image_model_name)
+        return cls._image_model
+
+    @classmethod
+    def _load_text(cls):
+        if cls._text_model is not None:
+            return cls._text_model
+        with cls._lock:
+            if cls._text_model is None:
+                from fastembed import TextEmbedding
+
+                cls._text_model = TextEmbedding(model_name=settings.text_model_name)
+        return cls._text_model
 
     @staticmethod
-    def _features_tensor(outputs):
-        if isinstance(outputs, torch.Tensor):
-            return outputs
-        for attr in ("image_embeds", "text_embeds", "pooler_output"):
-            value = getattr(outputs, attr, None)
-            if isinstance(value, torch.Tensor):
-                return value
-        if isinstance(outputs, (tuple, list)) and outputs:
-            first = outputs[0]
-            if isinstance(first, torch.Tensor):
-                return first
-        raise TypeError(f"Unsupported CLIP feature output type: {type(outputs)!r}")
+    def _normalize(vectors) -> np.ndarray:
+        array = np.asarray(list(vectors), dtype=np.float32)
+        if array.ndim == 1:
+            array = array[None, :]
+        norms = np.linalg.norm(array, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0
+        return array / norms
 
     @classmethod
-    def _normalize(cls, features: torch.Tensor) -> np.ndarray:
-        normalized = torch.nn.functional.normalize(features.float(), p=2, dim=-1)
-        return normalized.detach().cpu().numpy().astype(np.float32)
-
-    @classmethod
-    @torch.no_grad()
     def encode_image(cls, image: Image.Image | list[Image.Image]) -> np.ndarray:
         """Return a (dim,) vector for a single image or (n, dim) for a list."""
         single = isinstance(image, Image.Image)
@@ -68,25 +56,17 @@ class Embedding:
         if not images:
             raise ValueError("at least one image is required")
         rgb_images = [img.convert("RGB") if img.mode != "RGB" else img for img in images]
-        model, processor, _, device = cls._load()
-        pixel_values = processor(images=rgb_images, return_tensors="pt")[
-            "pixel_values"
-        ].to(device)
-        outputs = model.get_image_features(pixel_values=pixel_values)
-        vectors = cls._normalize(cls._features_tensor(outputs))
+        model = cls._load_image()
+        vectors = cls._normalize(model.embed(rgb_images))
         return vectors[0] if single else vectors
 
     @classmethod
-    @torch.no_grad()
     def encode_text(cls, text: str | list[str]) -> np.ndarray:
         """Return a (dim,) vector for a single text or (n, dim) for a list."""
         single = isinstance(text, str)
         texts = [text] if single else list(text)
         if not texts:
             raise ValueError("at least one text is required")
-        model, _, tokenizer, device = cls._load()
-        inputs = tokenizer(texts, padding=True, truncation=True, return_tensors="pt")
-        inputs = {name: tensor.to(device) for name, tensor in inputs.items()}
-        outputs = model.get_text_features(**inputs)
-        vectors = cls._normalize(cls._features_tensor(outputs))
+        model = cls._load_text()
+        vectors = cls._normalize(model.embed(texts))
         return vectors[0] if single else vectors

@@ -59,10 +59,10 @@
 
   <rect class="box" x="456" y="506" width="270" height="128" rx="3"/>
   <text class="label" x="474" y="534">CLIP ViT-B/32 encoder</text>
-  <text class="body" x="474" y="558">transformers, lazy loaded</text>
+  <text class="body" x="474" y="558">fastembed ONNX, lazy loaded</text>
   <text class="body" x="474" y="578">Image and text towers</text>
   <text class="body" x="474" y="598">L2-normalized 512-d vectors</text>
-  <text class="mono" x="474" y="620">CPU torch in container</text>
+  <text class="mono" x="474" y="620">ONNX Runtime, CPU</text>
 
   <!-- Qdrant -->
   <rect class="zone" x="822" y="128" width="310" height="222" rx="3"/>
@@ -87,8 +87,8 @@
 
   <!-- HF cache -->
   <rect class="vol" x="842" y="606" width="270" height="56" rx="3"/>
-  <text class="label" x="860" y="630">Model cache volume: hf_cache</text>
-  <text class="body" x="860" y="650">/root/.cache/huggingface</text>
+  <text class="label" x="860" y="630">Model cache volume: fastembed_cache</text>
+  <text class="body" x="860" y="650">/app/.cache/fastembed</text>
 
   <!-- Arrows -->
   <path class="line-both" d="M 348 250 L 454 250"/>

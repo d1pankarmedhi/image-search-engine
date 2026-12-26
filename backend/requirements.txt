@@ -2,7 +2,7 @@ fastapi
 uvicorn[standard]
 python-multipart
 pillow
-transformers
+fastembed
 qdrant-client
 numpy
 pydantic-settings

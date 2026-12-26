@@ -30,7 +30,8 @@ _SAMPLE_DIR.mkdir(parents=True, exist_ok=True)
 os.environ["DATA_DIR"] = str(_DATA_DIR)
 os.environ["SAMPLE_DIR"] = str(_SAMPLE_DIR)
 os.environ["QDRANT_LOCAL_PATH"] = ":memory:"
-os.environ["MODEL_NAME"] = "openai/clip-vit-base-patch32"
+os.environ["IMAGE_MODEL_NAME"] = "Qdrant/clip-ViT-B-32-vision"
+os.environ["TEXT_MODEL_NAME"] = "Qdrant/clip-ViT-B-32-text"
 os.environ["ALLOWED_ORIGINS"] = "http://localhost:5173"
 # Keep model-based tests offline so they skip quickly when CLIP is not cached.
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -54,11 +55,12 @@ def _copy_sample_into_store(name: str) -> Path:
 
 
 def _clip_model_cached() -> bool:
-    hf_home = Path(
-        os.environ.get("HF_HOME", str(Path.home() / ".cache" / "huggingface"))
+    cache = Path(
+        os.environ.get(
+            "FASTEMBED_CACHE_PATH", str(Path(tempfile.gettempdir()) / "fastembed_cache")
+        )
     )
-    snapshots = hf_home / "hub" / "models--openai--clip-vit-base-patch32" / "snapshots"
-    return snapshots.is_dir() and any(snapshots.iterdir())
+    return cache.is_dir() and len(list(cache.rglob("*.onnx"))) >= 2
 
 
 def test_health(client: TestClient) -> None:
@@ -66,7 +68,9 @@ def test_health(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["model"] == "openai/clip-vit-base-patch32"
+    assert body["model"] == (
+        "Qdrant/clip-ViT-B-32-vision + Qdrant/clip-ViT-B-32-text"
+    )
     assert isinstance(body["images_indexed"], int)
     assert body["images_indexed"] >= 0
 

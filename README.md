@@ -1,6 +1,14 @@
 # Image Search Engine
 
-A local, containerized image search engine. Images are encoded with CLIP (`openai/clip-vit-base-patch32`), stored on local disk, indexed in Qdrant, and searched from a Vite + React interface backed by FastAPI.
+A local, containerized image search engine. Images and text are encoded with FastEmbed's ONNX CLIP models (`Qdrant/clip-ViT-B-32-vision` and `Qdrant/clip-ViT-B-32-text`), stored on local disk, indexed in Qdrant, and searched from a Vite + React interface backed by FastAPI.
+
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![Vite 6](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
+[![Qdrant](https://img.shields.io/badge/Qdrant-vector%20search-DC244C?logo=qdrant&logoColor=white)](https://qdrant.tech/)
+[![fastembed](https://img.shields.io/badge/fastembed-ONNX-FF6F61)](https://github.com/qdrant/fastembed)
+[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-ready-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 
 No cloud services are required. There is no S3 bucket, no Pinecone index, and no Streamlit runtime.
 
@@ -8,8 +16,6 @@ No cloud services are required. There is no S3 bucket, no Pinecone index, and no
 | --- | --- |
 | ![Search interface, light theme](docs/screenshots/desktop-light.png) | ![Search interface, dark theme](docs/screenshots/desktop-dark.png) |
 | Light theme: text search results | Dark theme: image search results |
-| ![Mobile layout](docs/screenshots/mobile-light.png) | ![Mobile dark layout](docs/screenshots/mobile-dark.png) |
-| Mobile layout, light theme | Mobile layout, dark theme |
 
 ## Architecture
 
@@ -48,10 +54,10 @@ Docker Compose runs three services:
 | Service | Image | Port | Persistent volume |
 | --- | --- | --- | --- |
 | `frontend` | nginx serving the Vite build, proxying `/api` | `5173:80` | none |
-| `backend` | Python 3.11 + FastAPI + CPU PyTorch | `8000:8000` | `image_data` at `/app/data` |
+| `backend` | Python 3.11 + FastAPI + fastembed ONNX | `8000:8000` | `image_data` at `/app/data` |
 | `qdrant` | `qdrant/qdrant:latest` | `6333:6333` | `qdrant_storage` at `/qdrant/storage` |
 
-A fourth volume, `hf_cache`, stores the Hugging Face model files under `/root/.cache/huggingface` so restarts do not download CLIP again.
+A fourth volume, `fastembed_cache`, stores the ONNX model files under `/app/.cache/fastembed` so restarts do not download them again.
 
 ## Pipeline
 
@@ -119,7 +125,7 @@ The result is a shared embedding space. A photo of a cat and the phrase "a cat" 
                   o  "a cat" / cat photo (indexed)
 ```
 
-For `clip-vit-base-patch32`:
+FastEmbed ships CLIP as two ONNX models, `Qdrant/clip-ViT-B-32-vision` and `Qdrant/clip-ViT-B-32-text`, so the same encoder runs on ONNX Runtime without PyTorch in the backend image. Architecture of the pair:
 
 ```text
   image input       224 x 224 pixels
@@ -131,7 +137,7 @@ For `clip-vit-base-patch32`:
   output            one 512-d vector per image or text
 ```
 
-The model is loaded lazily on the first encode call. Importing the app or answering `/api/health` does not load weights.
+Both models are loaded lazily on the first encode call. Importing the app or answering `/api/health` does not load weights. fastembed also exposes `TextEmbedding` and `ImageEmbedding` classes that handle preprocessing, tokenization, and batching, so the backend only normalizes and stores the output vectors.
 
 ### 2. Normalization and cosine similarity
 
@@ -301,7 +307,9 @@ curl -X POST http://localhost:8000/api/search/text \
 | `QDRANT_API_KEY` | empty | Optional Qdrant API key |
 | `QDRANT_COLLECTION` | `image_search` | Qdrant collection name |
 | `QDRANT_LOCAL_PATH` | empty | Use embedded Qdrant at a path or `:memory:` instead of a server |
-| `MODEL_NAME` | `openai/clip-vit-base-patch32` | Hugging Face model id |
+| `IMAGE_MODEL_NAME` | `Qdrant/clip-ViT-B-32-vision` | fastembed ONNX image model |
+| `TEXT_MODEL_NAME` | `Qdrant/clip-ViT-B-32-text` | fastembed ONNX text model |
+| `FASTEMBED_CACHE_PATH` | temp `fastembed_cache` | Directory for downloaded ONNX models |
 | `ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated CORS origins |
 | `TOP_K_DEFAULT` | `6` | Default result count |
 | `VITE_API_TARGET` | `http://localhost:8000` | Vite dev proxy target |
@@ -318,7 +326,7 @@ docker compose up --build
 - API docs: http://localhost:8000/docs
 - Qdrant dashboard: http://localhost:6333/dashboard
 
-On a cold start the backend downloads CLIP into the `hf_cache` volume and indexes the bundled `sample_imgs/`. The healthcheck allows up to about two minutes for that first boot; the frontend container waits for the backend to become healthy.
+On a cold start the backend downloads the two ONNX models into the `fastembed_cache` volume and indexes the bundled `sample_imgs/`. The healthcheck allows up to about two minutes for that first boot; the frontend container waits for the backend to become healthy.
 
 Reset images, index, and cached model:
 
@@ -357,37 +365,7 @@ Tests:
 python -m pytest backend/tests -q
 ```
 
-Model-dependent tests skip automatically when the CLIP weights are not cached locally.
-
-## Project layout
-
-```text
-image-search-engine/
-  backend/
-    app/
-      main.py               FastAPI routes and lifespan
-      config.py             environment settings
-      logger.py
-      encoder/embedding.py  lazy CLIP image and text encoding
-      vectorstore/qdrant_store.py
-      objectstore/local_store.py
-      service/search.py     bootstrap, search, ingest
-    tests/test_smoke.py
-    requirements.txt
-    requirements-dev.txt
-    Dockerfile
-  frontend/
-    src/                    React app and components
-    nginx.conf              container proxy and SPA fallback
-    Dockerfile
-  docs/
-    architecture.svg
-    pipeline.svg
-    screenshots/
-  sample_imgs/              seed images
-  docker-compose.yml
-  .env.example
-```
+Model-dependent tests skip automatically when the fastembed ONNX models are not cached locally.
 
 ## Topics and techniques
 
@@ -395,6 +373,7 @@ image-search-engine/
 | --- | --- | --- |
 | Contrastive multimodal learning | CLIP model | Aligns images and text in one vector space |
 | Vision Transformer (ViT) | CLIP image tower | Splits an image into patches and attends across them |
+| ONNX inference | fastembed + ONNX Runtime | Runs CLIP on CPU without shipping PyTorch |
 | Embeddings | `encoder/embedding.py` | Turns images and text into comparable vectors |
 | L2 normalization | `Embedding._normalize` | Makes cosine similarity a plain dot product |
 | Cosine similarity | Qdrant `Distance.COSINE` | Ranks results by direction, not magnitude |
@@ -411,7 +390,7 @@ image-search-engine/
 
 ## Known limits and next steps
 
-- Encoding runs on CPU in Docker by default. A CUDA base image and GPU passthrough would speed up large ingests.
+- Encoding runs on CPU through ONNX Runtime in Docker. fastembed can use CUDA providers with a compatible ONNX Runtime GPU build if you need faster large ingests.
 - Deleting an image from disk does not remove its point from Qdrant yet. A delete endpoint that removes both the file and the point would keep them in sync.
 - Search and ingest are serialized per process by a lock. Multiple backend replicas would need shared storage and Qdrant server mode with external coordination.
 - Qdrant's HNSW parameters (`m`, `ef_construct`, search `ef`) use defaults here. Tuning them makes sense only after measuring recall and latency on a real collection.

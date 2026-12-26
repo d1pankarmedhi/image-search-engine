@@ -21,7 +21,8 @@ class Settings:
     data_dir: Path
     index_dir: Path
     sample_dir: Path
-    model_name: str = "openai/clip-vit-base-patch32"
+    image_model_name: str = "Qdrant/clip-ViT-B-32-vision"
+    text_model_name: str = "Qdrant/clip-ViT-B-32-text"
     top_k_default: int = 6
     allowed_origins: list[str] = field(default_factory=lambda: ["http://localhost:5173"])
     qdrant_url: str = "http://localhost:6333"
@@ -41,7 +42,8 @@ class Settings:
             data_dir=Path(os.getenv("DATA_DIR", "/app/data/images")),
             index_dir=Path(os.getenv("INDEX_DIR", "/app/data/index")),
             sample_dir=Path(os.getenv("SAMPLE_DIR", "/app/sample_imgs")),
-            model_name=os.getenv("MODEL_NAME", "openai/clip-vit-base-patch32"),
+            image_model_name=os.getenv("IMAGE_MODEL_NAME", "Qdrant/clip-ViT-B-32-vision"),
+            text_model_name=os.getenv("TEXT_MODEL_NAME", "Qdrant/clip-ViT-B-32-text"),
             top_k_default=top_k_default,
             allowed_origins=_parse_origins(
                 os.getenv("ALLOWED_ORIGINS", "http://localhost:5173")

@@ -6,14 +6,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app/backend \
     SAMPLE_DIR=/app/sample_imgs \
     DATA_DIR=/app/data/images \
-    HF_HOME=/root/.cache/huggingface \
+    FASTEMBED_CACHE_PATH=/app/.cache/fastembed \
     QDRANT_URL=http://qdrant:6333 \
     QDRANT_COLLECTION=image_search
 
 WORKDIR /app
 
-# CPU-only torch keeps the image small
-RUN pip install --index-url https://download.pytorch.org/whl/cpu torch
+# ONNX Runtime needs OpenMP
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY backend/requirements.txt ./backend/requirements.txt
 RUN pip install -r backend/requirements.txt

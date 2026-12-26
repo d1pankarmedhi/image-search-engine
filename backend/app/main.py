@@ -62,7 +62,7 @@ async def health() -> dict:
     return {
         "status": "ok",
         "images_indexed": int(images_indexed),
-        "model": settings.model_name,
+        "model": f"{settings.image_model_name} + {settings.text_model_name}",
     }
 
 

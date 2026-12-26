@@ -6,7 +6,9 @@ services:
     environment:
       DATA_DIR: /app/data/images
       SAMPLE_DIR: /app/sample_imgs
-      MODEL_NAME: openai/clip-vit-base-patch32
+      IMAGE_MODEL_NAME: Qdrant/clip-ViT-B-32-vision
+      TEXT_MODEL_NAME: Qdrant/clip-ViT-B-32-text
+      FASTEMBED_CACHE_PATH: /app/.cache/fastembed
       ALLOWED_ORIGINS: http://localhost:5173,http://localhost:8080
       QDRANT_URL: http://qdrant:6333
       QDRANT_COLLECTION: image_search
@@ -16,7 +18,7 @@ services:
       - "8000:8000"
     volumes:
       - image_data:/app/data
-      - hf_cache:/root/.cache/huggingface
+      - fastembed_cache:/app/.cache/fastembed
     restart: unless-stopped
 
   qdrant:
@@ -39,5 +41,5 @@ services:
 
 volumes:
   image_data:
-  hf_cache:
+  fastembed_cache:
   qdrant_storage:

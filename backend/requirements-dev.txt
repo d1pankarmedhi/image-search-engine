@@ -1,8 +1,5 @@
 # Local development dependencies (not installed by the Docker image).
-# The Dockerfile installs CPU torch/torchvision separately from the PyTorch CPU index.
 # Usage: pip install -r backend/requirements-dev.txt
 -r requirements.txt
-torch
-torchvision
 pytest
 httpx
